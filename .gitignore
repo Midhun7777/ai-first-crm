@@ -1,0 +1,37 @@
+# Environment files
+.env
+backend/.env
+frontend/.env
+*.env
+
+# Python Virtual Environment
+.venv/
+backend/.venv/
+env/
+venv/
+ENV/
+
+# Databases
+*.db
+backend/crm.db
+
+# Python caches
+**/__pycache__/
+*.pyc
+*.pyo
+*.pyd
+
+# Dependencies and build output
+node_modules/
+dist/
+dist-ssr/
+
+# Logs
+*.log
+logs/
+
+# Editor / System files
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

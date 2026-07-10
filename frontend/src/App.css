@@ -1,0 +1,24 @@
+/* App.css - Custom styling for HCP interaction module */
+.app-container {
+  display: flex;
+  height: 100vh;
+  width: 100vw;
+  overflow: hidden;
+  background-color: #0b0f19;
+  color: #f3f4f6;
+}
+
+.left-panel {
+  flex: 1.2;
+  border-right: 1px solid rgba(255, 255, 255, 0.08);
+  height: 100%;
+  overflow-y: auto;
+  padding: 24px;
+}
+
+.right-panel {
+  flex: 0.8;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
