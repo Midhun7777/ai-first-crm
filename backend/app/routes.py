@@ -1,8 +1,10 @@
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.orm import Session
 from typing import List, Dict, Any, Optional
 import json
 import re
+import os
+import tempfile
 
 from .database import get_db
 from . import models, schemas
@@ -10,6 +12,7 @@ from .agent.graph import graph
 from .agent.tools.compliance_check import compliance_check
 from .agent.tools.suggest_followups import suggest_followups
 from langchain_core.messages import HumanMessage, AIMessage
+from groq import Groq
 
 router = APIRouter()
 
@@ -344,3 +347,22 @@ def get_all_materials(db: Session = Depends(get_db)):
 @router.get("/samples", response_model=List[schemas.SampleResponse])
 def get_all_samples(db: Session = Depends(get_db)):
     return db.query(models.Sample).all()
+
+@router.post("/agent/transcribe")
+async def transcribe_audio(file: UploadFile = File(...)):
+    client = Groq(api_key=os.getenv("GROQ_API_KEY"))
+    
+    with tempfile.NamedTemporaryFile(delete=False, suffix=".webm") as temp_file:
+        temp_file.write(await file.read())
+        temp_file_path = temp_file.name
+
+    try:
+        with open(temp_file_path, "rb") as audio_file:
+            transcription = client.audio.transcriptions.create(
+                file=(file.filename, audio_file.read()),
+                model="whisper-large-v3-turbo",
+                response_format="json"
+            )
+        return {"transcript": transcription.text}
+    finally:
+        os.remove(temp_file_path)

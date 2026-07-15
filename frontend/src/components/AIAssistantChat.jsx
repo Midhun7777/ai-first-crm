@@ -103,7 +103,7 @@ const AIAssistantChat = () => {
       <div className="chat-header">
         <div>
           <h2 style={{ fontSize: '16px', fontWeight: '700' }}>AI CRM Assistant</h2>
-          <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Powered by Gemma-2 9B & LangGraph</span>
+          <span style={{ fontSize: '12px', color: 'var(--text-secondary)' }}>Powered by Llama 3.3 70B & LangGraph</span>
         </div>
         <div style={{ display: 'flex', gap: '6px', alignItems: 'center' }}>
           <span style={{ 

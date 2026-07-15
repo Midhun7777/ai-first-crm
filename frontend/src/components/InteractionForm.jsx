@@ -45,6 +45,8 @@ const InteractionForm = () => {
   
   // Voice note simulation state
   const [isRecording, setIsRecording] = useState(false);
+  const mediaRecorderRef = useRef(null);
+  const audioChunksRef = useRef([]);
 
   const hcpDropdownRef = useRef(null);
 
@@ -149,49 +151,75 @@ const InteractionForm = () => {
     dispatch(updateField({ field: 'followUpActions', value: newActions }));
   };
 
-  // Mock voice note recorder transcription
-  const handleVoiceNoteClick = (e) => {
+  // Real voice note recorder transcription
+  const handleVoiceNoteClick = async (e) => {
     e.preventDefault();
-    setIsRecording(true);
-    
-    // Transcribe realistic pharma sales rep audio text after 3s delay
-    setTimeout(async () => {
-      setIsRecording(false);
-      const mockTranscript = "Visited Dr. Jane Smith at Cardiology today at 2 PM. We discussed the Clinical Study Brochure for CardioMax. The doctor was positive about outcomes, especially for geriatric patients. Handed over 3 CardioMax Sample Packs. Needs a follow-up email next week containing the Product Monograph.";
-      
-      dispatch(updateField({ field: 'topicsDiscussed', value: mockTranscript }));
-      
-      // Send message to the agent chat automatically to trigger parsing
-      dispatch(addMessage({ role: 'user', content: `Summarize and auto-fill the form from this voice note: "${mockTranscript}"` }));
-      dispatch(setChatLoading(true));
-
-      try {
-        const chatRes = await axiosClient.post('/agent/chat', {
-          message: `Summarize and auto-fill the form from this voice note: "${mockTranscript}"`,
-          history: [],
-          current_form: { ...form, topicsDiscussed: mockTranscript },
-          interaction_id: activeId
-        });
-
-        // Sync updates to Redux
-        dispatch(setFormData(chatRes.data.form_updates));
-        if (chatRes.data.suggested_followups) {
-          dispatch(setSuggestedFollowups(chatRes.data.suggested_followups));
-        }
-        if (chatRes.data.compliance_report) {
-          dispatch(setComplianceReport(chatRes.data.compliance_report));
-        }
-        
-        // Push assistant response to chat window
-        dispatch(addMessage({ role: 'assistant', content: chatRes.data.reply }));
-      } catch (err) {
-        console.error("AI assistant voice note parsing failed", err);
-        dispatch(addMessage({ role: 'assistant', content: "I ran into an issue parsing that voice note, but I have inserted the text in the 'Topics Discussed' box for you." }));
-      } finally {
-        dispatch(setChatLoading(false));
+    if (isRecording) {
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === 'recording') {
+        mediaRecorderRef.current.stop();
       }
+      setIsRecording(false);
+    } else {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        const mediaRecorder = new MediaRecorder(stream);
+        mediaRecorderRef.current = mediaRecorder;
+        audioChunksRef.current = [];
 
-    }, 3000);
+        mediaRecorder.ondataavailable = (event) => {
+          if (event.data.size > 0) {
+            audioChunksRef.current.push(event.data);
+          }
+        };
+
+        mediaRecorder.onstop = async () => {
+          const audioBlob = new Blob(audioChunksRef.current, { type: 'audio/webm' });
+          const formData = new FormData();
+          formData.append('file', audioBlob, 'recording.webm');
+          
+          dispatch(setChatLoading(true));
+          dispatch(addMessage({ role: 'user', content: "Summarize and auto-fill the form from my voice note." }));
+          
+          try {
+            const res = await axiosClient.post('/agent/transcribe', formData, {
+              headers: { 'Content-Type': 'multipart/form-data' }
+            });
+            const transcript = res.data.transcript;
+            
+            dispatch(updateField({ field: 'topicsDiscussed', value: transcript }));
+            
+            const chatRes = await axiosClient.post('/agent/chat', {
+              message: `Summarize and auto-fill the form from this voice note: "${transcript}"`,
+              history: [],
+              current_form: { ...form, topicsDiscussed: transcript },
+              interaction_id: activeId
+            });
+
+            // Sync updates
+            dispatch(setFormData(chatRes.data.form_updates));
+            if (chatRes.data.suggested_followups) {
+              dispatch(setSuggestedFollowups(chatRes.data.suggested_followups));
+            }
+            if (chatRes.data.compliance_report) {
+              dispatch(setComplianceReport(chatRes.data.compliance_report));
+            }
+            dispatch(addMessage({ role: 'assistant', content: chatRes.data.reply }));
+          } catch (error) {
+            console.error("Transcription or parsing failed", error);
+            dispatch(addMessage({ role: 'assistant', content: "Failed to process the voice recording. " + (error.response?.data?.detail || error.message) }));
+          } finally {
+            dispatch(setChatLoading(false));
+            stream.getTracks().forEach(track => track.stop());
+          }
+        };
+
+        mediaRecorder.start();
+        setIsRecording(true);
+      } catch (err) {
+        console.error("Microphone access denied", err);
+        alert("Please allow microphone access to record voice notes.");
+      }
+    }
   };
 
   // Save changes to database
@@ -421,18 +449,17 @@ const InteractionForm = () => {
           <label>Topics Discussed *</label>
           <button 
             type="button" 
-            className="btn btn-secondary btn-accent" 
-            style={{ padding: '6px 12px', fontSize: '12px' }}
+            className={`btn ${isRecording ? 'btn-danger' : 'btn-secondary btn-accent'}`}
+            style={{ padding: '6px 12px', fontSize: '12px', transition: 'all 0.2s' }}
             onClick={handleVoiceNoteClick}
-            disabled={isRecording}
           >
-            🎙️ Summarize from Voice Note
+            {isRecording ? '⏹️ Stop & Transcribe' : '🎙️ Summarize from Voice Note'}
           </button>
         </div>
 
         {isRecording ? (
           <div className="voice-simulation-container">
-            <span className="recording-text">Recording Sales Note...</span>
+            <span className="recording-text">🔴 Recording... Click "Stop &amp; Transcribe" to finish</span>
             <div className="wave-bar-container">
               <div className="wave-bar"></div>
               <div className="wave-bar"></div>
