@@ -1,12 +1,12 @@
 # AI-First CRM – HCP Module: Log Interaction Screen
 
-This is a full-stack Healthcare Professional (HCP) Interaction Module application built using React 19 + Redux Toolkit on the frontend and FastAPI + SQLAlchemy + LangGraph (with Groq `gemma2-9b-it`) on the backend.
+This is a full-stack Healthcare Professional (HCP) Interaction Module application built using React 19 + Redux Toolkit on the frontend and FastAPI + SQLAlchemy + LangGraph (with Groq `llama-3.3-70b-versatile`) on the backend.
 
 ---
 
 ## 🏗️ Architecture Overview
 
-The system follows a two-panel design where the left panel is a structured form and the right panel is an interactive AI chat interface. The chat interface parses conversational descriptions, checks compliance, suggests follow-up actions, and synchronizes extracted details to the structured form.
+The system follows a two-panel design where the left panel is a structured form and the right panel is an interactive AI chat interface. The chat interface parses conversational descriptions, checks compliance, suggests follow-up actions, synchronizes extracted details to the structured form, and supports **real voice note recording** via the browser's MediaRecorder API.
 
 ### LangGraph Agent Node Flow
 
@@ -28,6 +28,18 @@ graph TD
    - `hcp_history`: Searches DB for prior visits by the specified HCP.
    - `log_interaction`: Confirms details, runs validations, auto-summarizes, and logs records to MySQL/SQLite.
    - `edit_interaction`: Modifies elements of a previously saved interaction by ID.
+
+---
+
+## ✨ Key Features
+
+- 🧠 **AI Chat Assistant** powered by Groq `llama-3.3-70b-versatile` via LangGraph
+- 🎙️ **Real Voice Note Recording** using the browser MediaRecorder API, transcribed via Groq Whisper (`/api/transcribe` endpoint)
+- ✅ **Compliance Checking** for off-label promotion and kickback flags
+- 📋 **Auto Form Sync** – AI chat responses automatically populate the structured form fields
+- 🔁 **Follow-up Suggestions** – AI generates 3 clickable next-step actions
+- 🏥 **HCP History Lookup** – Searches prior interaction records per HCP
+- 💾 **SQLite / MySQL** database support (auto-seeded with mock data on first run)
 
 ---
 
@@ -57,7 +69,7 @@ graph TD
    ```
 5. Configure your environment variables in `.env`:
    - `GROQ_API_KEY`: Obtain this from [Groq Console](https://console.groq.com/).
-   - `GROQ_MODEL`: Set to `gemma2-9b-it` (default) or `llama-3.3-70b-versatile`.
+   - `GROQ_MODEL`: Set to `llama-3.3-70b-versatile` (default and recommended).
    - `DATABASE_URL`: Connection string. Defaults to SQLite if empty (`sqlite:///./crm.db`). To connect to MySQL, use: `mysql+pymysql://username:password@localhost:3306/db_name`.
 
 6. Run the FastAPI development server:
@@ -90,6 +102,55 @@ graph TD
 
 | Variable Name | Required | Default Value | Description |
 |---|---|---|---|
-| `GROQ_API_KEY` | **Yes** | None | API key from Groq to run the LangGraph LLM |
-| `GROQ_MODEL` | No | `gemma2-9b-it` | Groq model (`gemma2-9b-it` or `llama-3.3-70b-versatile`) |
+| `GROQ_API_KEY` | **Yes** | None | API key from Groq to run the LangGraph LLM and Whisper transcription |
+| `GROQ_MODEL` | No | `llama-3.3-70b-versatile` | Groq model to use for the AI agent |
 | `DATABASE_URL` | No | `sqlite:///./crm.db` | Connection string (supports MySQL `mysql+pymysql://...` and SQLite) |
+
+---
+
+## 🚀 Deployment on Render
+
+### Backend (Web Service)
+- **Root Directory**: `backend`
+- **Build Command**: `pip install -r requirements.txt`
+- **Start Command**: `uvicorn app.main:app --host 0.0.0.0`
+
+### Frontend (Static Site)
+- **Root Directory**: `frontend`
+- **Build Command**: `npm install && npm run build`
+- **Publish Directory**: `dist`
+
+---
+
+## 📁 Project Structure
+
+```
+AI-First-CRM/
+├── backend/
+│   ├── app/
+│   │   ├── agent/
+│   │   │   ├── graph.py               # LangGraph agent definition
+│   │   │   └── tools/
+│   │   │       ├── compliance_check.py
+│   │   │       ├── edit_interaction.py
+│   │   │       ├── hcp_history.py
+│   │   │       ├── log_interaction.py
+│   │   │       └── suggest_followups.py
+│   │   ├── database.py
+│   │   ├── main.py
+│   │   ├── models.py
+│   │   ├── routes.py                  # API routes incl. /transcribe endpoint
+│   │   └── schemas.py
+│   ├── requirements.txt
+│   └── .env.example
+└── frontend/
+    └── src/
+        ├── api/axiosClient.js
+        ├── components/
+        │   ├── AIAssistantChat.jsx    # Voice recording + AI chat
+        │   └── InteractionForm.jsx    # Structured form with auto-sync
+        └── redux/
+            ├── store.js
+            ├── chatSlice.js
+            └── interactionSlice.js
+```
